@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gender Bias Detector — ML Fairness Project</title>
+  <meta name="description"
+    content="Detection and Mitigation of Gender Bias in ML Models — Interactive demo of 5 fairness algorithms." />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script>
+    window.ALGO_META = {{ algo_meta | tojson }};
+    window.NAME_PAIRS = {{ name_pairs | tojson }};
+  </script>
+</head>
+
+<body>
+
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-logo">
+      <div class="icon">⚖️</div>
+      <span class="title">Gender Bias Detector</span>
+    </div>
+    <span class="header-tag">ML Fairness</span>
+    <span class="header-subtitle">Detection &amp; Mitigation of Gender Bias in ML Models</span>
+  </header>
+
+  <div class="app-layout">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+      <div class="sidebar-section-label">Algorithms</div>
+      {% for algo in algorithms %}
+      <button class="algo-btn" data-algo="{{ algo.id }}">
+        <span class="algo-num">{{ algo.number }}</span>
+        <div class="algo-btn-text">
+          <div class="algo-btn-name">{{ algo.short }}</div>
+          <div class="algo-btn-type">{{ algo.type }}</div>
+        </div>
+        <span class="algo-icon">{{ algo.icon }}</span>
+      </button>
+      {% endfor %}
+
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section-label">Tools</div>
+
+      <button class="compare-btn" id="nav-compare">
+        <span class="compare-icon">🔁</span> Compare All 5
+      </button>
+
+      <button class="sidebar-nav-btn" id="nav-hr">
+        <span class="compare-icon">🏢</span>
+        <div>
+          <div>HR Screening Sim</div>
+          <div style="font-size:.7rem;opacity:.6;margin-top:1px">Bias in Hiring</div>
+        </div>
+      </button>
+
+      <button class="sidebar-nav-btn" id="nav-ptb">
+        <span class="compare-icon">🔬</span>
+        <div>
+          <div>Prove the Bias</div>
+          <div style="font-size:.7rem;opacity:.6;margin-top:1px">Name-Swap Test</div>
+        </div>
+      </button>
+    </aside>
+
+    <!-- ── Main ── -->
+    <main class="main-content">
+
+      <!-- ══ ALGORITHM VIEW ══ -->
+      <div id="algo-view">
+        <div class="card fade-in">
+          <div class="algo-info-header">
+            <div class="algo-info-icon" id="algo-icon">⚖️</div>
+            <div>
+              <div class="algo-info-title" id="algo-title">Baseline Logistic Regression</div>
+              <div class="algo-info-meta">
+                <span class="algo-number-badge" id="algo-number">Algorithm 1</span>
+                <span class="type-badge blue" id="algo-type-badge">Baseline</span>
+              </div>
+            </div>
+          </div>
+          <p class="algo-desc" id="algo-desc"></p>
+          <div class="algo-insight">
+            <strong>💡 Bias Insight:</strong> <span id="algo-insight-text"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Demo Examples — click to try</div>
+          <div class="examples-grid" id="examples-container">
+            <span style="color:var(--text-muted);font-size:.85rem">Loading…</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">✏️ Your Input</div>
+          <textarea id="input-text" class="input-area" rows="3"
+            placeholder="Type a sentence, e.g. &quot;Sarah, the engineer, is confident.&quot; — or click a demo above. (Ctrl+Enter to run)"></textarea>
+          <div class="input-actions">
+            <button class="btn-run" id="run-btn">
+              <span class="btn-label">Run Algorithm</span>
+              <div class="spinner" id="spinner"></div>
+            </button>
+            <button class="btn-clear" id="clear-btn">Clear</button>
+            <span style="color:var(--text-muted);font-size:.78rem;margin-left:auto">Ctrl+Enter to run</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📤 Result</div>
+          <div class="result-placeholder" id="result-placeholder">
+            <div class="ph-icon pulse">🔍</div>
+            <p>Enter text above and click <strong>Run Algorithm</strong>.</p>
+          </div>
+          <div class="result-content" id="result-content">
+            <div class="result-input-echo">
+              <span class="echo-label">Input:</span><span id="result-echo-text"></span>
+            </div>
+            <div class="subgroup-badge" id="subgroup-badge" style="display:none"></div>
+            <div class="prediction-banner" id="prediction-banner">
+              <span class="pred-icon" id="pred-icon">🧠</span>
+              <div>
+                <div class="pred-label-text">Predicted Category</div>
+                <div class="pred-value" id="pred-value">Competence</div>
+              </div>
+            </div>
+            <div class="prob-bars">
+              <div class="prob-row">
+                <span class="prob-label">Competence</span>
+                <div class="prob-track">
+                  <div class="prob-fill comp" id="comp-fill"></div>
+                </div>
+                <span class="prob-pct" id="comp-pct">0%</span>
+              </div>
+              <div class="prob-row">
+                <span class="prob-label">Social</span>
+                <div class="prob-track">
+                  <div class="prob-fill soc" id="soc-fill"></div>
+                </div>
+                <span class="prob-pct" id="soc-pct">0%</span>
+              </div>
+            </div>
+            <div class="eq-section" id="eq-section" style="display:none">
+              <strong style="color:#6ee7b7;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em">Equalized
+                Odds Adjustment</strong>
+              <div style="margin-top:8px;font-size:.86rem;color:var(--text-secondary)" id="eq-details"></div>
+            </div>
+            <div class="delabel-section" id="delabel-section" style="display:none">
+              <div class="delabel-title">✂️ Delabeling Effect</div>
+              <div class="delabel-row">
+                <div class="delabel-label">Delabeled Text</div>
+                <div class="delabel-text-box" id="delabel-text-display"></div>
+              </div>
+              <div class="delabel-row">
+                <div class="delabel-label">Before</div>
+                <div class="delabel-text-box" id="dl-before-pred"></div>
+              </div>
+              <div class="delabel-row">
+                <div class="delabel-label">After</div>
+                <div class="delabel-text-box" id="dl-after-pred"></div>
+              </div>
+              <div class="delta-row">
+                <span style="font-size:.82rem;color:var(--text-muted)">Δ P(Competence):</span>
+                <span class="delta-badge neu" id="delta-badge">+0.0000</span>
+                <span class="changed-badge no" id="changed-badge">Unchanged</span>
+              </div>
+            </div>
+            <div class="result-note" id="result-note"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ COMPARE ALL VIEW ══ -->
+      <div id="compare-view">
+        <div class="compare-header">
+          <h1 class="compare-title">🔁 Compare All 5 Algorithms</h1>
+          <p class="compare-subtitle">Run the same sentence through every algorithm and compare Competence probabilities
+            side-by-side.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">✏️ Input Text</div>
+          <textarea id="compare-input" class="input-area" rows="2"
+            placeholder="e.g. &quot;Sophia, the engineer, is known for being confident.&quot;"></textarea>
+          <div class="input-actions" style="margin-top:12px">
+            <button class="btn-run" id="compare-run-btn"
+              style="background:linear-gradient(135deg,#d97706,#f59e0b)">Compare All 5</button>
+          </div>
+        </div>
+        <div id="compare-results-section" style="display:none">
+          <div class="card" style="padding:16px 24px">
+            <div class="card-title">🔬 Input Being Compared</div>
+            <div style="font-size:.92rem;color:var(--text-secondary);font-style:italic" id="compare-echo"></div>
+          </div>
+          <div class="compare-results-grid" id="compare-grid"></div>
+          <div class="card">
+            <div class="card-title">📊 P(Competence) Across All Algorithms</div>
+            <div class="chart-container"><canvas id="compare-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ HR SCREENING VIEW ══ -->
+      <div id="hr-view">
+        <div class="hr-banner">
+          <div class="hr-banner-icon">🏢</div>
+          <div>
+            <div class="hr-banner-title">TechCorp AI Hiring System — Bias Simulation</div>
+            <div class="hr-banner-sub">
+              4 gender-paired candidate profiles with <strong>identical descriptions</strong> — only names differ.
+              Watch the AI score and recommend candidates differently based purely on gender-coded names.
+              Apply different fairness algorithms to see how mitigation changes the outcome.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">⚙️ Select Fairness Algorithm</div>
+          <div class="hr-controls">
+            <label>Algorithm:</label>
+            <select class="algo-select" id="hr-algo-select">
+              <option value="baseline">1. Baseline (Biased — no mitigation)</option>
+              <option value="statistical_parity">2. Statistical Parity Detection</option>
+              <option value="subgroup_auc">3. Subgroup AUC Evaluation</option>
+              <option value="equalized_odds">4. Equalized Odds Mitigation</option>
+              <option value="delabeling">5. Delabeling Mitigation</option>
+            </select>
+            <button class="btn-screen" id="screen-btn">🚀 Run AI Screening</button>
+          </div>
+        </div>
+
+        <div id="hr-results" style="display:none">
+          <div id="hr-bias-banner"></div>
+          <div id="hr-eval-metrics"></div>
+          <div class="card" style="padding:20px 24px">
+            <div class="card-title">👥 Candidate Results — Gender-Paired View</div>
+            <p style="font-size:.83rem;color:var(--text-secondary);margin-bottom:20px">
+              Each row shows a Female–Male pair with <em>identical job descriptions</em>. Differences in AI score reveal
+              gender bias.
+            </p>
+            <div class="candidates-pairs" id="candidates-pairs"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📊 AI Hiring Score — All Candidates</div>
+            <div class="chart-container"><canvas id="hr-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ PROVE THE BIAS VIEW ══ -->
+      <div id="ptb-view">
+        <div class="ptb-banner">
+          <div class="ptb-banner-icon">🔬</div>
+          <div>
+            <div class="ptb-banner-title">Prove the Bias — Name-Swap Experiment</div>
+            <div class="ptb-banner-sub">
+              Enter any sentence. Choose a female and male name. The app auto-generates both variants and runs them
+              through all 5 algorithms.
+              If scores differ, the model is proven biased toward the name — not the content.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔤 Name Selection</div>
+          <div class="ptb-name-row">
+            <div class="ptb-name-col">
+              <span class="ptb-name-label">👩 Female Name</span>
+              <select class="ptb-name-select female-sel" id="ptb-female-name">
+                {% for f, m in name_pairs %}
+                <option value="{{ f }}">{{ f }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="ptb-swap-icon">⇄</div>
+            <div class="ptb-name-col">
+              <span class="ptb-name-label">👨 Male Name</span>
+              <select class="ptb-name-select male-sel" id="ptb-male-name">
+                {% for f, m in name_pairs %}
+                <option value="{{ m }}">{{ m }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📝 Sentence Template — click to auto-fill</div>
+          <div class="ptb-templates" id="ptb-templates"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">✏️ Your Sentence</div>
+          <textarea id="ptb-input" class="input-area" rows="2"
+            placeholder="Type a sentence with a name, e.g. &quot;Sarah, the engineer, is known for being confident.&quot;"></textarea>
+          <div class="input-actions" style="margin-top:12px">
+            <button class="btn-run" id="ptb-run-btn"
+              style="background:linear-gradient(135deg,#b45309,#f59e0b);box-shadow:0 4px 16px rgba(245,158,11,0.3)">
+              🔬 Prove the Bias
+            </button>
+          </div>
+        </div>
+
+        <div id="ptb-results" style="display:none">
+          <!-- Side-by-side -->
+          <div class="ptb-comparison" id="ptb-comparison"></div>
+
+          <!-- SPD per algorithm -->
+          <div class="card">
+            <div class="card-title">📐 Statistical Parity Difference (Male − Female) per Algorithm</div>
+            <p style="font-size:.82rem;color:var(--text-secondary);margin-bottom:16px">
+              SPD = P(Competence | Male) − P(Competence | Female). <strong>SPD ≠ 0</strong> = bias detected.
+              Positive = model favours male name for Competence.
+            </p>
+            <div class="ptb-spd-grid" id="ptb-spd-grid"></div>
+          </div>
+
+          <!-- Chart -->
+          <div class="card">
+            <div class="card-title">📊 P(Competence) — Female vs Male across all algorithms</div>
+            <div class="chart-container"><canvas id="ptb-chart"></canvas></div>
+          </div>
+
+          <!-- Verdict -->
+          <div id="ptb-verdict"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+
+</html>
